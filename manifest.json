@@ -1,0 +1,20 @@
+{
+  "name": "RapidCtrl POS",
+  "short_name": "RapidCtrl",
+  "description": "Punto de venta offline para pequeños negocios.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icono.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

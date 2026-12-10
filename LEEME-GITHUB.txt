@@ -1,0 +1,60 @@
+RapidCtrl POS - publicar la copia iOS en GitHub Pages
+=====================================================
+
+Esta carpeta es un sitio estatico completo: index.html, sw.js,
+manifest.json, icono.png, vosk/ y diagnostico.html.
+
+Requisito: repositorio PUBLICO. GitHub Pages gratuito no publica
+repositorios privados.
+
+Opcion A (recomendada): la app en la raiz del dominio
+  1. Crea un repositorio llamado exactamente TU-USUARIO.github.io
+     (por ejemplo: dany.github.io).
+  2. Sube el CONTENIDO de esta carpeta a la raiz del repositorio.
+  3. Settings > Pages > Deploy from a branch: main / (root) > Save.
+  4. La app queda en https://TU-USUARIO.github.io/ (siempre con "/").
+  Ventaja: el service worker controla toda la raiz y no hay ruta extra.
+
+Opcion B: repositorio normal (la app en /nombre-repo/)
+  1. Crea un repositorio publico, por ejemplo rapidctrl-ios.
+  2. Sube el CONTENIDO de esta carpeta a la raiz.
+  3. Settings > Pages > main / (root) > Save.
+  4. La app queda en https://TU-USUARIO.github.io/rapidctrl-ios/
+     Usa siempre la barra final (o el icono de inicio). Sin la barra,
+     sin conexion Safari no puede cargar la app.
+
+Como subir (importante: el modelo pesa ~38 MB)
+  La web de GitHub solo acepta archivos de hasta 25 MB. El modelo
+  vosk/model-es.tar.gz NO se puede subir arrastrandolo al navegador.
+  Usa Git desde el PC o GitHub Desktop:
+    git init
+    git add .
+    git commit -m "RapidCtrl iOS"
+    git branch -M main
+    git remote add origin https://github.com/TU-USUARIO/REPO.git
+    git push -u origin main
+
+Instalar en el iPhone
+  1. Abrir la URL en Safari (no Chrome).
+  2. Compartir > Anadir a pantalla de inicio.
+  3. Abrir el icono una vez con internet y esperar unos segundos.
+  4. Probar modo avion: debe abrir y conservar los datos.
+
+Actualizar
+  1. Regenerar en el PC: npm run ios-pwa
+  2. Copiar de nuevo el contenido de dist-html/ios-pwa al repositorio.
+  3. git add . && git commit -m "Actualizar RapidCtrl" && git push
+  4. En el iPhone: aviso "Version nueva lista" > Actualizar.
+  No borrar los datos de Safari.
+
+Datos y privacidad
+  - El sitio es publico y el HTML es descargable, como cualquier web.
+    No pongas secretos dentro de la app.
+  - Los datos del negocio (productos, ventas, login) quedan en el
+    navegador de cada iPhone, no en GitHub.
+  - En GitHub Pages todos los repositorios de una misma cuenta comparten
+    origen (TU-USUARIO.github.io). Usa una sola app RapidCtrl por cuenta
+    o cada usuario en su propio iPhone; no mezcles dos copias en el mismo
+    telefono salvo que sepas que comparten datos.
+  - Mantener una copia exportada en Archivos/iCloud: es la unica defensa
+    si se borran los datos de Safari.

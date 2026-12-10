@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>RapidCtrl · Diagnóstico de dictado</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 14px calc(24px + env(safe-area-inset-bottom,0px));
+    background: #0f172a; color: #e2e8f0;
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 22px 0 8px; color: #93c5fd; }
+  p, li { color: #cbd5e1; }
+  small { color: #94a3b8; }
+  code { background: #1e293b; padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+  .caja {
+    background: #111c30; border: 1px solid #334155; border-radius: 12px;
+    padding: 12px; margin: 10px 0;
+  }
+  .fila { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .fila label { flex: 1; }
+  select {
+    flex: 1; padding: 10px; border-radius: 9px; border: 1px solid #475569;
+    background: #0b1220; color: #e2e8f0; font: inherit;
+  }
+  button {
+    width: 100%; margin: 8px 0; padding: 13px; border: 0; border-radius: 10px;
+    font: 700 15px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #2563eb; color: #fff;
+  }
+  button.sec { background: #334155; }
+  button.ok { background: #16a34a; }
+  button:active { filter: brightness(.9); }
+  #capacidades { font-size: 14px; }
+  #capacidades div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #1e293b; }
+  #capacidades div:last-child { border-bottom: 0; }
+  .si { color: #4ade80; font-weight: 700; }
+  .no { color: #f87171; font-weight: 700; }
+  #registro {
+    margin: 0; padding: 0; list-style: none; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace;
+    max-height: 46vh; overflow: auto;
+  }
+  #registro li { padding: 3px 0; border-bottom: 1px solid #1e293b; }
+  #alternativas { margin: 0; padding-left: 22px; }
+  #alternativas li { padding: 4px 0; }
+  .nota { font-size: 13px; color: #94a3b8; }
+  .estado { min-height: 20px; font-size: 14px; color: #fbbf24; }
+</style>
+</head>
+<body>
+
+<h1>Diagnóstico de dictado</h1>
+<p class="nota">Mide lo que Safari entrega de verdad en este iPhone: variantes de
+español, número de alternativas y tiempos. Ábrela desde el mismo origen que la
+app (<code>https://IP:8443/diagnostico.html</code>) con el kit encendido.
+No se guarda para uso sin red.</p>
+
+<div class="caja">
+  <div class="estado" id="estado"></div>
+  <div class="fila">
+    <label for="idioma">Español</label>
+    <select id="idioma">
+      <option value="es-ES">España (es-ES)</option>
+      <option value="es-US">EE. UU. hispano (es-US)</option>
+      <option value="es-MX">México (es-MX)</option>
+      <option value="es-419">Latinoamérica (es-419)</option>
+      <option value="es-CO">Colombia (es-CO)</option>
+      <option value="es-CU">Cuba (es-CU)</option>
+      <option value="es-VE">Venezuela (es-VE)</option>
+      <option value="es-AR">Argentina (es-AR)</option>
+      <option value="es-CL">Chile (es-CL)</option>
+      <option value="es-PE">Perú (es-PE)</option>
+    </select>
+  </div>
+  <div class="fila">
+    <label for="pausa">Cierre en continuo</label>
+    <select id="pausa">
+      <option value="60">60 ms (rápido)</option>
+      <option value="120">120 ms</option>
+      <option value="220" selected>220 ms (recomendado iPhone)</option>
+      <option value="300">300 ms</option>
+      <option value="400">400 ms (máxima precisión)</option>
+    </select>
+  </div>
+  <div class="fila">
+    <label for="motor">Motor de voz</label>
+    <select id="motor">
+      <option value="auto" selected>Automático (Fase 2: Vosk si está)</option>
+      <option value="dedicado">Forzar Vosk dedicado</option>
+      <option value="apple">Solo Apple / Siri</option>
+    </select>
+  </div>
+  <button type="button" id="btn1">Probar frase (1 resultado)</button>
+  <button type="button" id="btn5">Probar frase (hasta 5 alternativas)</button>
+  <button type="button" class="sec" id="btnStop">Detener</button>
+  <button type="button" class="ok" id="btnGuardar">Guardar para la app</button>
+  <button type="button" class="sec" id="btnBorrar">Borrar ajustes (volver a es-ES, 220 ms y auto)</button>
+  <p class="nota">Di algo del negocio, por ejemplo
+  «dos jabones de baño» o «tres cocas de dos litros». Repite la prueba con
+  cada variante y compara cuántas alternativas y qué texto devuelve.</p>
+</div>
+
+<h2>Motor dedicado (Fase 2)</h2>
+<div class="caja">
+  <div class="estado" id="estadoVosk">Sin cargar.</div>
+  <p class="nota">Vosk reconoce en el propio iPhone, sin Siri ni internet. La
+  primera vez descarga y prepara el modelo español; después queda guardado.
+  Si falta el motor o falla, la app vuelve sola a Apple.</p>
+  <button type="button" id="btnVoskCargar">Cargar / comprobar modelo</button>
+  <button type="button" class="ok" id="btnVosk">Probar frase con Vosk</button>
+  <button type="button" class="sec" id="btnVoskStop">Detener Vosk</button>
+</div>
+
+<h2>Qué devuelve este Safari</h2>
+<div id="capacidades" class="caja"></div>
+
+<h2>Almacenamiento del iPhone</h2>
+<div class="caja">
+  <div class="estado" id="estadoPersistencia">Comprobando almacenamiento…</div>
+  <button type="button" id="btnPersistencia">Solicitar almacenamiento persistente</button>
+  <p class="nota">Si Safari lo concede, iOS no debería borrar los datos por
+  falta de espacio. No impide que se borren a mano desde Ajustes → Safari;
+  para eso hace falta una copia de seguridad en Archivos/iCloud.</p>
+</div>
+
+<h2>Alternativas de la última frase</h2>
+<div class="caja"><ol id="alternativas"><li class="nota">Todavía no hay resultados.</li></ol></div>
+
+<h2>Registro</h2>
+<div class="caja">
+  <ul id="registro"></ul>
+  <button type="button" class="sec" id="btnCopiar">Copiar informe</button>
+</div>
+
+<h2>Cómo usarlo</h2>
+<ol>
+  <li>Prueba «1 resultado» y «5 alternativas» con la misma frase.</li>
+  <li>Cambia la variante de español y repite. Quédate con la que acierte más
+      sin tener que corregir.</li>
+  <li>Toca «Guardar para la app» y vuelve a RapidCtrl. El idioma y el cierre
+      se aplican en el siguiente dictado, sin reinstalar nada.</li>
+  <li>Si una variante no existe en el iPhone, la prueba lo dirá con
+      <code>language-not-supported</code>; la app vuelve sola a <b>es-ES</b>.</li>
+</ol>
+<p class="nota">La app usa el motor dedicado (Vosk) cuando la copia trae
+<code>vosk/vosk.js</code> y <code>vosk/model-es.tar.gz</code>; si no, usa el
+dictado de Apple. Esta página permite comparar ambos, cambiar el idioma y el
+margen de cierre, y guardar el motor elegido.</p>
+
+<script>
+/* ==== ios/voz-dedicada.js (inline) ==== */
+/* ============================================================
+   RapidCtrl POS — motor de voz dedicado (Vosk/WASM) para la copia iOS.
+   ------------------------------------------------------------
+   Se carga SOLO en la copia que trae los archivos:
+     vosk/vosk.js          runtime UMD (worker y WASM embebidos)
+     vosk/model-es.tar.gz  modelo español
+   La capa iOS lo usa cuando el HTML trae la marca meta rc-vosk="1" y el
+   ajuste rc.ios.voz.motor no es "apple". Si falta el runtime, falta el
+   modelo o falla la carga, la capa iOS sigue con el dictado de Apple.
+
+   No modifica la variante web/APK ni el motor nativo de Android: este
+   archivo solo se inyecta en las copias iOS.
+   ============================================================ */
+(function (global) {
+  "use strict";
+  var doc = global.document;
+  if (!doc) return;
+
+  var RUTA_JS = "vosk/vosk.js";
+  var RUTA_MODELO = "vosk/model-es.tar.gz";
+  var TASA = 16000;
+  var MAX_MS = 15000;
+  var SIN_VOZ_MS = 8000;
+  var TIMEOUT_MODELO_MS = 60000;
+
+  var estado = {
+    fase: 2,
+    motor: "auto",
+    estado: "inactivo", /* inactivo | cargando-runtime | cargando-modelo | listo | error */
+    detalle: "",
+    runtimeListo: false,
+    modeloListo: false,
+    modeloMs: 0,
+    error: ""
+  };
+
+  var oyentes = [];
+  function avisar() {
+    var copia = [];
+    for (var i = 0; i < oyentes.length; i++) copia.push(oyentes[i]);
+    for (var j = 0; j < copia.length; j++) {
+      try { copia[j](estado); } catch (e) {}
+    }
+  }
+  function cambiar(nuevo, detalle) {
+    estado.estado = nuevo;
+    estado.detalle = detalle || "";
+    avisar();
+  }
+
+  var runtimePromesa = null;
+  var modeloPromesa = null;
+  var modelo = null;
+  var sesion = null;
+  var secuencia = 0;
+
+  function cargarRuntime() {
+    if (global.Vosk) {
+      estado.runtimeListo = true;
+      return Promise.resolve(true);
+    }
+    if (runtimePromesa) return runtimePromesa;
+    cambiar("cargando-runtime", "Cargando motor de voz…");
+    runtimePromesa = new Promise(function (resolve, reject) {
+      var s = doc.createElement("script");
+      var terminado = false;
+      var timer = global.setTimeout(function () {
+        fin(false, new Error("El runtime de voz tardó demasiado"));
+      }, 25000);
+      function fin(ok, err) {
+        if (terminado) return;
+        terminado = true;
+        global.clearTimeout(timer);
+        if (ok && global.Vosk) {
+          estado.runtimeListo = true;
+          resolve(true);
+        } else {
+          runtimePromesa = null;
+          reject(err || new Error("No se pudo cargar el runtime de voz"));
+        }
+      }
+      s.src = RUTA_JS;
+      s.async = true;
+      s.onload = function () { fin(true); };
+      s.onerror = function () { fin(false, new Error("No se encontró " + RUTA_JS)); };
+      try { (doc.head || doc.documentElement).appendChild(s); }
+      catch (e) { fin(false, e); }
+    });
+    return runtimePromesa;
+  }
+
+  function iniciarModelo() {
+    if (typeof global.Vosk.createModel !== "function") {
+      return Promise.reject(new Error("El runtime de voz no tiene createModel"));
+    }
+    cambiar("cargando-modelo", "Preparando el modelo español…");
+    var t0 = Date.now();
+    return global.Vosk.createModel(RUTA_MODELO).then(function (m) {
+      if (!m) throw new Error("El modelo de voz no cargó");
+      modelo = m;
+      estado.modeloListo = true;
+      estado.modeloMs = Date.now() - t0;
+      estado.error = "";
+      cambiar("listo", "Modelo listo en " + estado.modeloMs + " ms");
+      return m;
+    });
+  }
+
+  function cargarModelo() {
+    if (modelo) return Promise.resolve(modelo);
+    if (!modeloPromesa) {
+      modeloPromesa = cargarRuntime()
+        .then(iniciarModelo)
+        .then(function (m) {
+          return m;
+        }, function (e) {
+          modeloPromesa = null;
+          modelo = null;
+          estado.modeloListo = false;
+          estado.error = String((e && (e.message || e)) || "error");
+          cambiar("error", estado.error);
+          throw e;
+        });
+    }
+    if (!Promise.race) return modeloPromesa;
+    var limite = new Promise(function (_, reject) {
+      global.setTimeout(function () {
+        reject(new Error("El modelo tardó demasiado en cargar"));
+      }, TIMEOUT_MODELO_MS);
+    });
+    return Promise.race([modeloPromesa, limite]).then(null, function (e) {
+      /* Si se agotó el tiempo, el modelo puede seguir cargando en segundo
+         plano; la próxima vez se reutiliza. No se borra modeloPromesa. */
+      throw e;
+    });
+  }
+
+  function soportado() {
+    var nav = global.navigator || {};
+    return !!(global.isSecureContext !== false &&
+      nav.mediaDevices && typeof nav.mediaDevices.getUserMedia === "function" &&
+      (global.AudioContext || global.webkitAudioContext));
+  }
+
+  function rms(buf) {
+    var s = 0;
+    for (var i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+    return Math.sqrt(s / (buf.length || 1));
+  }
+
+  /* Remuestreo lineal por streaming. Mantiene el resto de la trama anterior
+     para no dejar huecos entre bloques del ScriptProcessor. */
+  function crearRemuestreador(ratio) {
+    return { ratio: ratio > 0 && isFinite(ratio) ? ratio : 1, pos: 0, resto: new Float32Array(0) };
+  }
+
+  function remuestrear(entrada, r) {
+    if (!entrada || !entrada.length) return new Float32Array(0);
+    if (r.ratio === 1) return entrada;
+    var total = r.resto.length + entrada.length;
+    var buf = new Float32Array(total);
+    buf.set(r.resto, 0);
+    buf.set(entrada, r.resto.length);
+
+    var disponibles = total - r.pos;
+    var outLen = Math.floor(disponibles / r.ratio);
+    if (outLen <= 0) {
+      var corte0 = Math.floor(r.pos);
+      r.resto = buf.slice(corte0);
+      r.pos -= corte0;
+      return new Float32Array(0);
+    }
+    var out = new Float32Array(outLen);
+    var pos = r.pos;
+    for (var i = 0; i < outLen; i++) {
+      var idx = Math.floor(pos);
+      var frac = pos - idx;
+      var a = buf[idx] || 0;
+      var b = idx + 1 < total ? buf[idx + 1] : a;
+      out[i] = a + (b - a) * frac;
+      pos += r.ratio;
+    }
+    var corte = Math.floor(pos);
+    r.resto = buf.slice(corte);
+    r.pos = pos - corte;
+    return out;
+  }
+
+  function pararStream(stream) {
+    if (!stream) return;
+    try {
+      var pistas = stream.getTracks ? stream.getTracks() : [];
+      for (var i = 0; i < pistas.length; i++) {
+        try { pistas[i].stop(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function limpiar(s) {
+    if (!s) return;
+    s.cancelado = true;
+    if (s.intervalo) { global.clearInterval(s.intervalo); s.intervalo = null; }
+    if (s.timerMax) { global.clearTimeout(s.timerMax); s.timerMax = null; }
+    if (s.timerCarga) { global.clearTimeout(s.timerCarga); s.timerCarga = null; }
+    if (s.proc) {
+      try { s.proc.onaudioprocess = null; } catch (e) {}
+      try { s.proc.disconnect(); } catch (e) {}
+      s.proc = null;
+    }
+    if (s.source) { try { s.source.disconnect(); } catch (e) {} s.source = null; }
+    if (s.ganancia) { try { s.ganancia.disconnect(); } catch (e) {} s.ganancia = null; }
+    if (s.stream) { pararStream(s.stream); s.stream = null; }
+    if (s.ctx) {
+      try {
+        var p = s.ctx.close && s.ctx.close();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+      s.ctx = null;
+    }
+    if (s.rec) {
+      try { s.rec.remove(); } catch (e) {}
+      s.rec = null;
+    }
+    if (sesion === s) sesion = null;
+  }
+
+  function finalizarConTexto(s, texto) {
+    if (!s || s.finalizado || s.cancelado) return;
+    s.finalizado = true;
+    var t = String(texto || "").trim();
+    limpiar(s);
+    if (!t) { finalizarSinVoz(s); return; }
+    if (s.onResultados) s.onResultados([t]);
+    if (s.onFin) s.onFin();
+  }
+
+  function finalizarSinVoz(s) {
+    if (!s || s.finalizado) return;
+    s.finalizado = true;
+    limpiar(s);
+    if (s.onError) s.onError(7);
+  }
+
+  function iniciarCaptura(s) {
+    var nav = global.navigator;
+    var restricciones = {
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1
+      }
+    };
+    var pedido;
+    try { pedido = nav.mediaDevices.getUserMedia(restricciones); }
+    catch (e) { falloCaptura(s, e); return; }
+    Promise.resolve(pedido).then(function (stream) {
+      if (s.cancelado) { pararStream(stream); return; }
+      s.stream = stream;
+      var AC = global.AudioContext || global.webkitAudioContext;
+      if (!s.ctx) {
+        try { s.ctx = new AC(); } catch (e) { falloCaptura(s, e); return; }
+      }
+      var reanudar = s.ctx.state === "suspended" && s.ctx.resume ? s.ctx.resume() : null;
+      Promise.resolve(reanudar).catch(function () {}).then(function () {
+        if (s.cancelado) return;
+        arrancar(s);
+      });
+    }, function (e) { falloCaptura(s, e); });
+  }
+
+  function falloCaptura(s, e) {
+    if (!s || s.cancelado) return;
+    var nombre = String((e && e.name) || "");
+    limpiar(s);
+    if (s.onError) {
+      s.onError(nombre === "NotAllowedError" || nombre === "SecurityError" ? 9 : -1);
+    }
+  }
+
+  function arrancar(s) {
+    var m = s.modelo;
+    if (!m || !s.ctx || !s.stream) return;
+    var rec;
+    try { rec = new m.KaldiRecognizer(TASA); }
+    catch (e) { finalizarSinVoz(s); return; }
+    s.rec = rec;
+
+    rec.on("partialresult", function (msg) {
+      if (!s || s.cancelado || s.finalizado) return;
+      var txt = msg && msg.result && msg.result.partial ? String(msg.result.partial).trim() : "";
+      if (!txt) return;
+      s.hablado = true;
+      s.ultimoAudio = Date.now();
+      if (txt === s.parcial) return;
+      s.parcial = txt;
+      if (s.onParcial) s.onParcial([txt]);
+    });
+    rec.on("result", function (msg) {
+      if (!s || s.cancelado || s.finalizado) return;
+      var txt = msg && msg.result && msg.result.text ? String(msg.result.text).trim() : "";
+      /* Un resultado vacío es un corte por silencio: se sigue escuchando. */
+      if (!txt) { s.ultimoAudio = Date.now(); return; }
+      finalizarConTexto(s, txt);
+    });
+    rec.on("error", function (msg) {
+      if (!s || s.cancelado || s.finalizado) return;
+      var e = String((msg && msg.error) || "error");
+      if (s.onError) {
+        s.finalizado = true;
+        limpiar(s);
+        s.onError("motor:" + e);
+      }
+    });
+
+    var ctx = s.ctx;
+    try {
+      s.source = ctx.createMediaStreamSource(s.stream);
+      s.ganancia = ctx.createGain();
+      s.ganancia.gain.value = 0;
+      s.proc = ctx.createScriptProcessor(4096, 1, 1);
+      s.source.connect(s.proc);
+      s.proc.connect(s.ganancia);
+      s.ganancia.connect(ctx.destination);
+    } catch (e) {
+      finalizarSinVoz(s);
+      return;
+    }
+
+    var rem = crearRemuestreador(Number(ctx.sampleRate) / TASA);
+    s.ultimoAudio = Date.now();
+    s.proc.onaudioprocess = function (ev) {
+      if (!s || s.cancelado || s.finalizado) return;
+      var entrada;
+      try { entrada = ev.inputBuffer.getChannelData(0); } catch (e) { return; }
+      if (rms(entrada) > 0.012) s.ultimoAudio = Date.now();
+      var pcm = remuestrear(entrada, rem);
+      if (!pcm || !pcm.length) return;
+      try { rec.acceptWaveformFloat(pcm, TASA); } catch (e) {}
+    };
+
+    s.intervalo = global.setInterval(function () {
+      if (!s || s.cancelado || s.finalizado) return;
+      var sinAudio = Date.now() - s.ultimoAudio;
+      if (sinAudio > SIN_VOZ_MS && !s.hablado) finalizarSinVoz(s);
+    }, 500);
+
+    s.timerMax = global.setTimeout(function () {
+      if (!s || s.cancelado || s.finalizado) return;
+      if (s.parcial) finalizarConTexto(s, s.parcial);
+      else finalizarSinVoz(s);
+    }, MAX_MS);
+
+    if (s.onEstado) s.onEstado("escuchando");
+    if (s.onAviso) s.onAviso("");
+  }
+
+  /* Inicia una sesión dedicada. Devuelve true si la va a manejar; si el
+     runtime o el modelo no cargan, llama a alFallar para que la capa iOS
+     abra el dictado de Apple en la misma pulsación. */
+  function escuchar(opciones, alFallar) {
+    opciones = opciones || {};
+    detener();
+
+    var s = {
+      id: ++secuencia,
+      cancelado: false,
+      finalizado: false,
+      hablado: false,
+      parcial: "",
+      ultimoAudio: Date.now(),
+      stream: null,
+      ctx: null,
+      source: null,
+      proc: null,
+      ganancia: null,
+      rec: null,
+      modelo: null,
+      intervalo: null,
+      timerMax: null,
+      onResultados: typeof opciones.onResultados === "function" ? opciones.onResultados : null,
+      onParcial: typeof opciones.onParcial === "function" ? opciones.onParcial : null,
+      onFin: typeof opciones.onFin === "function" ? opciones.onFin : null,
+      onError: typeof opciones.onError === "function" ? opciones.onError : null,
+      onEstado: typeof opciones.onEstado === "function" ? opciones.onEstado : null,
+      onAviso: typeof opciones.onAviso === "function" ? opciones.onAviso : null
+    };
+    sesion = s;
+
+    /* El AudioContext se crea en la misma pulsación del usuario: iOS no
+       deja reanudarlo después si se crea tras una espera larga. */
+    try {
+      var AC = global.AudioContext || global.webkitAudioContext;
+      if (AC) {
+        s.ctx = new AC();
+        if (s.ctx.state === "suspended" && s.ctx.resume) {
+          var p = s.ctx.resume();
+          if (p && p.catch) p.catch(function () {});
+        }
+      }
+    } catch (e) { s.ctx = null; }
+
+    if (s.onAviso) s.onAviso("Preparando motor de voz…");
+
+    cargarModelo().then(function (m) {
+      if (!s || s.cancelado) return;
+      s.modelo = m;
+      iniciarCaptura(s);
+    }, function (e) {
+      if (!s || s.cancelado) return;
+      var detalle = String((e && (e.message || e)) || "No se pudo cargar el motor de voz");
+      limpiar(s);
+      if (typeof alFallar === "function") {
+        alFallar(detalle);
+      } else if (s.onError) {
+        s.onError("motor");
+      }
+    });
+    return true;
+  }
+
+  function detener() {
+    if (sesion) {
+      sesion.cancelado = true;
+      limpiar(sesion);
+    }
+  }
+
+  function alCambiar(fn) {
+    if (typeof fn !== "function") return;
+    oyentes.push(fn);
+    try { fn(estado); } catch (e) {}
+  }
+
+  /* Prueba con un archivo de audio (para diagnostico.html): reconoce sin
+     usar el micrófono y devuelve el texto final. */
+  function probarArchivo(url, cb) {
+    cb = cb || {};
+    var salida = "";
+    var modeloPrueba = null;
+    cargarModelo().then(function (m) {
+      modeloPrueba = m;
+      return fetch(url).then(function (r) {
+        if (!r.ok) throw new Error("No se encontró " + url);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        var AC = global.AudioContext || global.webkitAudioContext;
+        var ctx = new AC();
+        return ctx.decodeAudioData(buf).then(function (audio) {
+          var canales = audio.numberOfChannels;
+          var mono = new Float32Array(audio.length);
+          for (var c = 0; c < canales; c++) {
+            var d = audio.getChannelData(c);
+            for (var i = 0; i < mono.length; i++) mono[i] += d[i] / canales;
+          }
+          var pcm = mono;
+          if (audio.sampleRate !== TASA) {
+            var ratio = audio.sampleRate / TASA;
+            var n = Math.floor(mono.length / ratio);
+            pcm = new Float32Array(n);
+            for (var j = 0; j < n; j++) {
+              var pos = j * ratio;
+              var idx = Math.floor(pos);
+              var frac = pos - idx;
+              var a = mono[idx] || 0;
+              var b = idx + 1 < mono.length ? mono[idx + 1] : a;
+              pcm[j] = a + (b - a) * frac;
+            }
+          }
+          try { ctx.close(); } catch (e) {}
+          return pcm;
+        });
+      });
+    }).then(function (pcm) {
+      return new Promise(function (resolve) {
+        var rec = new modeloPrueba.KaldiRecognizer(TASA);
+        var hecho = false;
+        function terminar(txt) {
+          if (hecho) return;
+          hecho = true;
+          salida = txt || "";
+          try { rec.remove(); } catch (e) {}
+          resolve(salida);
+        }
+        rec.on("result", function (msg) {
+          terminar(msg && msg.result && msg.result.text ? String(msg.result.text).trim() : "");
+        });
+        rec.on("error", function (msg) {
+          terminar("Error: " + String((msg && msg.error) || "?"));
+        });
+        var trozo = 8000;
+        for (var i = 0; i < pcm.length; i += trozo) {
+          rec.acceptWaveformFloat(pcm.subarray(i, i + trozo), TASA);
+        }
+        rec.retrieveFinalResult();
+        global.setTimeout(function () { terminar(""); }, 8000);
+      });
+    }).then(function (txt) {
+      if (cb.ok) cb.ok(txt, estado);
+    }, function (e) {
+      if (cb.error) cb.error(e, estado);
+    });
+  }
+
+  global.RapidVozDedicada = {
+    fase: 2,
+    estado: estado,
+    soportado: soportado,
+    escuchar: escuchar,
+    detener: detener,
+    cargar: cargarModelo,
+    alCambiar: alCambiar,
+    probarArchivo: probarArchivo
+  };
+
+  try { console.info("[RapidCtrl] motor de voz dedicado (Vosk) disponible"); } catch (e) {}
+})(typeof window !== "undefined" ? window : this);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var CLAVE = "rc.ios.voz";
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var D = window.RapidVozDedicada || null;
+  var $ = function (id) { return document.getElementById(id); };
+  var rec = null;
+  var t0 = 0;
+  var informe = [];
+
+  function ahora() { return Math.round(performance.now ? performance.now() : Date.now()); }
+  function desde() { return (ahora() - t0) + " ms"; }
+  function log(txt) {
+    informe.push(desde().padStart(8, " ") + "  " + txt);
+    var li = document.createElement("li");
+    li.textContent = desde() + " · " + txt;
+    $("registro").appendChild(li);
+    $("registro").scrollTop = $("registro").scrollHeight;
+  }
+  function estado(txt) { $("estado").textContent = txt || ""; }
+
+  function leerAjustes() {
+    try {
+      var o = JSON.parse(localStorage.getItem(CLAVE) || "null");
+      if (o && typeof o === "object") return o;
+    } catch (e) { /* ignorar */ }
+    return {};
+  }
+  function pintarAjustes() {
+    var a = leerAjustes();
+    if (typeof a.idioma === "string") {
+      var existe = false;
+      for (var i = 0; i < $("idioma").options.length; i++) {
+        if ($("idioma").options[i].value === a.idioma) existe = true;
+      }
+      if (!existe) {
+        var op = document.createElement("option");
+        op.value = a.idioma; op.textContent = a.idioma;
+        $("idioma").appendChild(op);
+      }
+      $("idioma").value = a.idioma;
+    }
+    if (typeof a.pausaMs === "number") $("pausa").value = String(a.pausaMs);
+    $("motor").value = a.motor === "apple" || a.motor === "dedicado" ? a.motor : "auto";
+    estado("Ajustes guardados para la app: " + JSON.stringify(a));
+  }
+
+  function tiene(obj, prop) {
+    try { return obj != null && prop in obj; } catch (e) { return false; }
+  }
+  function fila(nombre, valor) {
+    var d = document.createElement("div");
+    var a = document.createElement("span");
+    var b = document.createElement("span");
+    a.textContent = nombre;
+    b.textContent = valor;
+    b.className = valor === "sí" ? "si" : (valor === "no" ? "no" : "");
+    d.appendChild(a);
+    d.appendChild(b);
+    $("capacidades").appendChild(d);
+  }
+  function mb(n) {
+    n = Number(n || 0);
+    if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " KB";
+    return n + " B";
+  }
+  function pintarPersistencia() {
+    var el = $("estadoPersistencia");
+    var st = navigator.storage;
+    if (!st) {
+      el.textContent = "Este Safari no informa del almacenamiento.";
+      return Promise.resolve();
+    }
+    var datos = { persistente: null, uso: 0, cuota: 0 };
+    var tareas = [];
+    if (typeof st.persisted === "function") {
+      tareas.push(st.persisted().then(function (v) { datos.persistente = v === true; }).catch(function () {}));
+    }
+    if (typeof st.estimate === "function") {
+      tareas.push(st.estimate().then(function (e) {
+        if (e) { datos.uso = e.usage || 0; datos.cuota = e.quota || 0; }
+      }).catch(function () {}));
+    }
+    return Promise.all(tareas).then(function () {
+      var partes = [];
+      partes.push(datos.persistente === true ? "Persistente: sí" :
+        (datos.persistente === false ? "Persistente: no" : "Persistente: ?"));
+      if (datos.cuota) partes.push("Uso: " + mb(datos.uso) + " de " + mb(datos.cuota));
+      el.textContent = partes.join(" · ");
+      log("Almacenamiento: " + partes.join(" · "));
+    });
+  }
+  function pintarCapacidades() {
+    var caja = $("capacidades");
+    caja.innerHTML = "";
+    var inst = null;
+    if (SR) { try { inst = new SR(); } catch (e) { inst = null; } }
+    fila("SpeechRecognition", SR ? "sí" : "no");
+    fila("interimResults", tiene(inst, "interimResults") ? "sí" : "no");
+    fila("continuous", tiene(inst, "continuous") ? "sí" : "no");
+    fila("maxAlternatives", tiene(inst, "maxAlternatives") ? "sí" : "no");
+    fila("phrases (vocabulario)", tiene(inst, "phrases") || tiene(SR, "phrases") ? "sí" : "no");
+    fila("SpeechRecognitionPhrase", typeof window.SpeechRecognitionPhrase === "function" ? "sí" : "no");
+    fila("processLocally", tiene(inst, "processLocally") || tiene(SR, "processLocally") ? "sí" : "no");
+    fila("available()", typeof (inst && inst.available) === "function" ? "sí" : "no");
+    fila("install()", typeof (inst && inst.install) === "function" ? "sí" : "no");
+    fila("grammars", tiene(inst, "grammars") ? "sí" : "no");
+    fila("motor dedicado (Fase 2)", D ? "sí" : "no");
+    fila("AudioContext", (window.AudioContext || window.webkitAudioContext) ? "sí" : "no");
+    fila("getUserMedia", navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? "sí" : "no");
+    if (D) fila("estado Vosk", String(D.estado.estado || "?"));
+    fila("navigator.language", String(navigator.language || "?"));
+
+    var ua = document.createElement("div");
+    ua.style.display = "block";
+    ua.style.color = "#94a3b8";
+    ua.style.fontSize = "12px";
+    ua.style.paddingTop = "8px";
+    ua.textContent = String(navigator.userAgent || "");
+    caja.appendChild(ua);
+
+    log("Navegador: " + String(navigator.userAgent || ""));
+  }
+
+  function parar() {
+    if (rec) {
+      try { rec.abort(); } catch (e) {}
+      rec = null;
+    }
+    if (D && typeof D.detener === "function") {
+      try { D.detener(); } catch (e) {}
+    }
+    estado("");
+  }
+
+  /* ---------- Motor dedicado (Vosk / Fase 2) ---------- */
+  function pintarEstadoVosk(e) {
+    if (!D) {
+      $("estadoVosk").textContent = "Esta copia no trae el motor dedicado (falta vosk/vosk.js o el modelo). La app usará Apple.";
+      return;
+    }
+    e = e || D.estado || {};
+    var txt = "Estado: " + String(e.estado || "?");
+    if (e.modeloListo) txt += " · modelo listo";
+    if (e.modeloMs) txt += " · " + e.modeloMs + " ms";
+    if (e.detalle) txt += " · " + e.detalle;
+    if (e.error) txt += " · " + e.error;
+    $("estadoVosk").textContent = txt;
+  }
+
+  function cargarVosk() {
+    if (!D) { estado("Esta copia no trae el motor dedicado."); return; }
+    var t = ahora();
+    log("Vosk: cargando runtime y modelo…");
+    $("estadoVosk").textContent = "Cargando modelo… la primera vez puede tardar.";
+    D.cargar().then(function () {
+      log("Vosk: modelo listo en " + (ahora() - t) + " ms");
+      estado("Modelo Vosk listo. Toca «Probar frase con Vosk».");
+      pintarEstadoVosk();
+    }, function (e) {
+      log("Vosk: error " + String((e && (e.message || e)) || e));
+      estado("No se pudo cargar el motor dedicado.");
+      pintarEstadoVosk();
+    });
+  }
+
+  function probarVosk() {
+    if (!D) { estado("Esta copia no trae el motor dedicado."); return; }
+    parar();
+    $("alternativas").innerHTML = "";
+    t0 = ahora();
+    log("Vosk: start (micrófono)");
+    estado("Escuchando con Vosk… di la frase ahora.");
+    D.escuchar({
+      continuo: false,
+      onAviso: function (txt) { if (txt) log("Vosk aviso: " + txt); },
+      onEstado: function (e) { log("Vosk estado: " + e); },
+      onParcial: function (lista) {
+        var t = String((lista && lista[0]) || "").trim();
+        if (t) log("Vosk provisional: " + t);
+      },
+      onResultados: function (lista) {
+        var t = String((lista && lista[0]) || "").trim();
+        log("Vosk FINAL: " + t);
+        pintarAlternativas(t ? [{ texto: t, confianza: 0 }] : []);
+        estado("Vosk: " + (t || "(vacío)"));
+      },
+      onFin: function () { log("Vosk fin"); pintarEstadoVosk(); },
+      onError: function (c) {
+        log("Vosk error: " + String(c));
+        estado("Vosk error: " + String(c));
+        pintarEstadoVosk();
+      }
+    });
+  }
+
+  function detenerVosk() {
+    if (D && typeof D.detener === "function") D.detener();
+    log("Vosk detenido manualmente");
+    estado("");
+    pintarEstadoVosk();
+  }
+
+  function probar(maxAlt) {
+    if (!SR) {
+      estado("Este navegador no tiene dictado (SpeechRecognition).");
+      return;
+    }
+    parar();
+    var lang = $("idioma").value;
+    var r = new SR();
+    rec = r;
+    r.lang = lang;
+    r.continuous = false;
+    r.interimResults = true;
+    r.maxAlternatives = maxAlt;
+
+    $("alternativas").innerHTML = "";
+    t0 = ahora();
+    log("start() · lang=" + lang + " · maxAlternatives=" + maxAlt);
+    estado("Escuchando en " + lang + "…");
+
+    r.onstart = function () { log("onstart"); };
+    r.onaudiostart = function () { log("onaudiostart"); };
+    r.onspeechstart = function () { log("onspeechstart"); };
+    r.onspeechend = function () { log("onspeechend"); };
+    r.onaudioend = function () { log("onaudioend"); };
+    r.onsoundstart = function () { log("onsoundstart"); };
+    r.onsoundend = function () { log("onsoundend"); };
+
+    r.onresult = function (ev) {
+      var primero = ev.resultIndex || 0;
+      for (var j = primero; j < ev.results.length; j++) {
+        var res = ev.results[j];
+        if (!res) continue;
+        if (!res.isFinal) {
+          var prov = [];
+          for (var p = 0; p < res.length; p++) {
+            if (res[p] && res[p].transcript) prov.push(res[p].transcript);
+          }
+          log("provisional: " + prov.join(" | "));
+          continue;
+        }
+        var lista = [];
+        for (var a = 0; a < res.length; a++) {
+          if (res[a] && res[a].transcript) {
+            lista.push({
+              texto: res[a].transcript,
+              confianza: res[a].confidence
+            });
+          }
+        }
+        log("FINAL · alternativas=" + lista.length);
+        pintarAlternativas(lista);
+      }
+    };
+    r.onerror = function (ev) {
+      log("onerror: " + (ev && ev.error ? ev.error : "?") +
+        (ev && ev.message ? " · " + ev.message : ""));
+      estado("Error: " + (ev && ev.error ? ev.error : "desconocido"));
+    };
+    r.onend = function () {
+      log("onend");
+      if (rec === r) rec = null;
+      estado("Prueba terminada. Cambia la variante y repite.");
+    };
+
+    try { r.start(); }
+    catch (e) {
+      log("No se pudo iniciar: " + (e && e.message ? e.message : e));
+      estado("No se pudo iniciar el dictado.");
+    }
+  }
+
+  function pintarAlternativas(lista) {
+    var ol = $("alternativas");
+    ol.innerHTML = "";
+    if (!lista.length) {
+      var v = document.createElement("li");
+      v.className = "nota";
+      v.textContent = "El resultado final llegó vacío.";
+      ol.appendChild(v);
+      return;
+    }
+    lista.forEach(function (x, i) {
+      var li = document.createElement("li");
+      var conf = "";
+      if (typeof x.confianza === "number" && x.confianza > 0) {
+        conf = " (" + Math.round(x.confianza * 100) + "%)";
+      }
+      li.textContent = (i + 1) + ". " + x.texto + conf;
+      ol.appendChild(li);
+    });
+  }
+
+  function guardar() {
+    var o = leerAjustes();
+    o.idioma = $("idioma").value;
+    o.pausaMs = Number($("pausa").value) || 220;
+    o.motor = $("motor").value === "apple" || $("motor").value === "dedicado"
+      ? $("motor").value : "auto";
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify(o));
+      estado("Guardado: " + JSON.stringify(o) +
+        ". Vuelve a la app y dicta de nuevo.");
+      log("Ajustes guardados: " + JSON.stringify(o));
+    } catch (e) {
+      estado("No se pudo guardar en este navegador.");
+    }
+  }
+
+  function borrar() {
+    try { localStorage.removeItem(CLAVE); } catch (e) {}
+    $("idioma").value = "es-ES";
+    $("pausa").value = "220";
+    $("motor").value = "auto";
+    estado("Ajustes borrados: la app usará es-ES, 220 ms y motor automático.");
+    log("Ajustes borrados.");
+  }
+
+  function copiar() {
+    var texto = informe.join("\n");
+    function listo() { estado("Informe copiado. Pégalo donde quieras."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(listo, function () {
+        estado("No se pudo copiar; selecciona el registro a mano.");
+      });
+      return;
+    }
+    var ta = document.createElement("textarea");
+    ta.value = texto;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); listo(); }
+    catch (e) { estado("No se pudo copiar; selecciona el registro a mano."); }
+    document.body.removeChild(ta);
+  }
+
+  $("btn1").onclick = function () { probar(1); };
+  $("btn5").onclick = function () { probar(5); };
+  $("btnStop").onclick = parar;
+  $("btnGuardar").onclick = guardar;
+  $("btnBorrar").onclick = borrar;
+  $("btnCopiar").onclick = copiar;
+  $("btnVoskCargar").onclick = cargarVosk;
+  $("btnVosk").onclick = probarVosk;
+  $("btnVoskStop").onclick = detenerVosk;
+  $("btnPersistencia").onclick = function () {
+    var st = navigator.storage;
+    var el = $("estadoPersistencia");
+    if (!st || typeof st.persist !== "function") {
+      el.textContent = "Este Safari no permite solicitar almacenamiento persistente.";
+      return;
+    }
+    el.textContent = "Solicitando almacenamiento persistente…";
+    st.persist().then(function (ok) {
+      log("persist(): " + (ok ? "concedido" : "no concedido"));
+      return pintarPersistencia();
+    }).catch(function (e) {
+      el.textContent = "No se pudo solicitar: " + (e && e.message || e);
+    });
+  };
+
+  pintarAjustes();
+  pintarCapacidades();
+  pintarPersistencia();
+  if (D && typeof D.alCambiar === "function") D.alCambiar(pintarEstadoVosk);
+  else pintarEstadoVosk();
+})();
+</script>
+</body>
+</html>

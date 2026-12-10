@@ -1,0 +1,75 @@
+RapidCtrl POS - copia para iPhone (Safari, sin servidor)
+=========================================================
+
+Esta carpeta deja la app GUARDADA DENTRO DE SAFARI. Solo hay que
+cargarla una vez desde el kit del PC. Despues abre sin red, sin
+servidor y sin PC, aunque se cierre Safari.
+
+Version: rapidctrl-ios-571cd5d28c70
+
+Archivos
+  index.html     la app completa en un solo archivo
+  sw.js          la copia que Safari guarda
+  manifest.json  nombre e icono
+  icono.png
+  vosk/          motor de voz dedicado (Fase 2): runtime y modelo español
+  diagnostico.html  prueba el dictado (solo con el kit encendido)
+
+Preparacion (con el PC, una sola vez)
+  1. En el PC ejecuta Preparar-iPhone-local.bat
+     (esta en herramientas/empaque).
+  2. En el iPhone, en Safari y en la misma red, abre la direccion
+     http://IP:8080/ que muestra el kit.
+  3. Toca "Preparar iPhone" e instala el perfil. El perfil trae el
+     certificado y crea el icono RapidCtrl en la pantalla de inicio.
+  4. Ajustes > General > Informacion > Ajustes de confianza de
+     certificados > activa "RapidCtrl Local CA" (la huella que muestra
+     el kit). Sin ese interruptor Safari dice "esta conexion no es
+     privada".
+  5. Toca el icono RapidCtrl una vez con el kit encendido. Espera a
+     que salga la marca de version. Despues ya abre sin PC.
+  6. Comprueba con modo avion: cierra la app y vuelve a abrir el icono.
+     Debe salir el login sin red y tus datos deben seguir ahi.
+  7. En Configuracion > Backup, exporta una copia y guardala en
+     Archivos/iCloud. Repite la copia cada semana o antes de actualizar.
+
+Importante
+  - El icono RapidCtrl abre la app EN SAFARI, no a pantalla completa:
+    Apple no permite el dictado por voz en las apps de inicio a
+    pantalla completa. Asi el microfono funciona igual que en una
+    pestana normal. Si el icono se creo con una version anterior,
+    borralo y vuelve a anadirlo.
+  - No abras index.html desde la app Archivos: su vista previa no
+    ejecuta JavaScript y ningun boton responde.
+  - Usa siempre la misma direccion. El login, los productos, las
+    ventas y la copia del nucleo viven en ese origen. Si cambias de
+    IP o de puerto, empiezas con los datos vacios.
+  - Para ver una version nueva NO borres los datos de Safari: con el
+    kit encendido aparece el aviso "Version nueva lista" con el boton
+    Actualizar. En Configuracion tambien esta "Aplicacion en el
+    iPhone > Buscar actualizacion".
+  - Si borras los datos de Safari, o pasas muchos dias sin abrir la
+    app, iOS puede descartar la copia guardada. Se vuelve a cargar
+    una vez y listo, pero los datos locales se pierden si no tienes
+    una copia en Archivos/iCloud.
+  - La app pide a iOS almacenamiento persistente y lo comprueba en
+    diagnostico.html. Eso reduce los borrados automaticos por falta
+    de espacio, pero NINGUNA web puede impedir que alguien borre los
+    datos desde Ajustes > Safari. Para eso sirve la copia exportada.
+  - Los botones que borran datos (todo, ventas o acceso) piden una
+    frase escrita ademas de la contrasena y guardan una copia en
+    Archivos antes de continuar.
+  - El registro del administrador, el login contra el libro y la
+    descarga del nucleo siguen necesitando internet; los datos del
+    negocio siguen siendo offline.
+  - La primera vez que dictes, la app prepara el motor de voz
+    dedicado (Fase 2) y puede tardar unos segundos. Despues queda
+    guardado en el iPhone y no necesita internet ni Siri. Si falta
+    el motor o falla, la app vuelve sola al dictado de Apple.
+  - Para comprobar el motor, abre diagnostico.html: "motor dedicado
+    (Fase 2)" debe decir "si" y la prueba debe reconocer. Si falta o
+    falla, la app sigue sola con el dictado de Apple.
+
+Via avanzada (sin PC): copia esta carpeta al iPhone y sirvela con una
+app local en http://127.0.0.1:8080/. Solo 127.0.0.1 es contexto seguro;
+http://192.168.x.x no guarda la copia sin servidor.
