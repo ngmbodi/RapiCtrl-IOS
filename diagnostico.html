@@ -620,13 +620,21 @@ margen de cierre, y guardar el motor elegido.</p>
       }
     } catch (e) { s.ctx = null; }
 
-    if (s.onAviso) s.onAviso("Preparando motor de voz…");
+    /* El aviso solo tiene sentido si el modelo aún no está listo (primera
+       preparación o mientras se descargan las partes). Con el modelo ya
+       cargado no se muestra nunca más; al terminar se retira solo. */
+    var esperandoModelo = !estado.modeloListo;
+    if (esperandoModelo && s.onAviso) {
+      s.onAviso("Preparando motor de voz…", true);
+    }
 
     cargarModelo().then(function (m) {
+      if (esperandoModelo && s.onAviso) s.onAviso("");
       if (!s || s.cancelado) return;
       s.modelo = m;
       iniciarCaptura(s);
     }, function (e) {
+      if (esperandoModelo && s.onAviso) s.onAviso("");
       if (!s || s.cancelado) return;
       var detalle = String((e && (e.message || e)) || "No se pudo cargar el motor de voz");
       limpiar(s);
@@ -641,6 +649,7 @@ margen de cierre, y guardar el motor elegido.</p>
 
   function detener() {
     if (sesion) {
+      if (sesion.onAviso) sesion.onAviso("");
       sesion.cancelado = true;
       limpiar(sesion);
     }
