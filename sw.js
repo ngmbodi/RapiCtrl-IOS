@@ -1,11 +1,11 @@
 /* ============================================================
    RapidCtrl POS - service worker de la copia iOS
    Generado por herramientas/empaque/generar-ios-pwa.js
-   Cache: rapidctrl-ios-571cd5d28c70
+   Cache: rapidctrl-ios-d9c93543961d
    ============================================================ */
 "use strict";
 
-const CACHE = "rapidctrl-ios-571cd5d28c70";
+const CACHE = "rapidctrl-ios-d9c93543961d";
 const ARCHIVOS = ["./","./index.html","./manifest.json","./icono.png"];
 
 function guardar(cache, lista) {

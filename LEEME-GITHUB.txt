@@ -23,10 +23,18 @@ Opcion B: repositorio normal (la app en /nombre-repo/)
      Usa siempre la barra final (o el icono de inicio). Sin la barra,
      sin conexion Safari no puede cargar la app.
 
-Como subir (importante: el modelo pesa ~38 MB)
-  La web de GitHub solo acepta archivos de hasta 25 MB. El modelo
-  vosk/model-es.tar.gz NO se puede subir arrastrandolo al navegador.
-  Usa Git desde el PC o GitHub Desktop:
+Como subir (el modelo viaja en partes)
+  El modelo de voz pesa ~38 MB. En esta carpeta esta dividido en
+  vosk/modelo/parte-01.bin ... (1,5 MB cada una) con el manifiesto
+  vosk/modelo.json. Hay que subir TODAS las partes: si falta una, la
+  app no puede unir el modelo y usa el dictado de Apple.
+
+  Opcion 1: arrastrar en el navegador
+  GitHub acepta hasta 100 archivos de 25 MB por vez. Arrastra el
+  CONTENIDO de esta carpeta (incluida la subcarpeta vosk/modelo) a la
+  pagina del repositorio y conserva las carpetas.
+
+  Opcion 2: Git desde el PC
     git init
     git add .
     git commit -m "RapidCtrl iOS"

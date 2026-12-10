@@ -160,7 +160,9 @@ margen de cierre, y guardar el motor elegido.</p>
    ------------------------------------------------------------
    Se carga SOLO en la copia que trae los archivos:
      vosk/vosk.js          runtime UMD (worker y WASM embebidos)
-     vosk/model-es.tar.gz  modelo español
+     vosk/modelo.json      manifiesto del modelo español
+     vosk/modelo/parte-*   modelo español en partes de 1,5 MB
+     (o vosk/model-es.tar.gz, si se publica el archivo único)
    La capa iOS lo usa cuando el HTML trae la marca meta rc-vosk="1" y el
    ajuste rc.ios.voz.motor no es "apple". Si falta el runtime, falta el
    modelo o falla la carga, la capa iOS sigue con el dictado de Apple.
@@ -175,6 +177,7 @@ margen de cierre, y guardar el motor elegido.</p>
 
   var RUTA_JS = "vosk/vosk.js";
   var RUTA_MODELO = "vosk/model-es.tar.gz";
+  var RUTA_MANIFIESTO = "vosk/modelo.json";
   var TASA = 16000;
   var MAX_MS = 15000;
   var SIN_VOZ_MS = 8000;
@@ -208,6 +211,7 @@ margen de cierre, y guardar el motor elegido.</p>
   var runtimePromesa = null;
   var modeloPromesa = null;
   var modelo = null;
+  var modeloUrlTemporal = null;
   var sesion = null;
   var secuencia = 0;
 
@@ -246,20 +250,79 @@ margen de cierre, y guardar el motor elegido.</p>
     return runtimePromesa;
   }
 
+  /* El modelo puede viajar en partes de 1,5 MB (vosk/modelo.json dice
+     cuáles). Se unen en un Blob local y Vosk recibe una URL blob:, que el
+     worker acepta igual que un archivo. Así se puede publicar en GitHub
+     Pages: subir 38 MB en una sola petición supera el tiempo máximo de
+     subida de Git y la conexión se corta. Si no hay manifiesto se usa el
+     archivo único de siempre. */
+  function unirPartes(manifiesto) {
+    var partes = manifiesto && manifiesto.partes;
+    if (!partes || !partes.length) {
+      return Promise.reject(new Error("El manifiesto del modelo está vacío"));
+    }
+    cambiar("cargando-modelo", "Descargando el modelo español… 0/" + partes.length);
+    var cajas = new Array(partes.length);
+    var hechas = 0;
+    var descargas = [];
+    for (var i = 0; i < partes.length; i++) {
+      (function (indice) {
+        descargas.push(fetch(partes[indice]).then(function (r) {
+          if (!r.ok) throw new Error("No se pudo leer " + partes[indice]);
+          return r.blob();
+        }).then(function (b) {
+          cajas[indice] = b;
+          hechas++;
+          cambiar("cargando-modelo",
+            "Descargando el modelo español… " + hechas + "/" + partes.length);
+          return b;
+        }));
+      })(i);
+    }
+    return Promise.all(descargas).then(function () {
+      cambiar("cargando-modelo", "Preparando el modelo español…");
+      modeloUrlTemporal = global.URL.createObjectURL(
+        new Blob(cajas, { type: "application/gzip" }));
+      return modeloUrlTemporal;
+    });
+  }
+
+  function urlDelModelo() {
+    return fetch(RUTA_MANIFIESTO).then(function (r) {
+      if (!r.ok) throw new Error("Sin manifiesto del modelo");
+      return r.json();
+    }).then(unirPartes).catch(function () {
+      /* Copias antiguas o locales con el archivo único. */
+      return RUTA_MODELO;
+    });
+  }
+
+  function liberarModelo() {
+    if (!modeloUrlTemporal) return;
+    try { global.URL.revokeObjectURL(modeloUrlTemporal); } catch (e) {}
+    modeloUrlTemporal = null;
+  }
+
   function iniciarModelo() {
     if (typeof global.Vosk.createModel !== "function") {
       return Promise.reject(new Error("El runtime de voz no tiene createModel"));
     }
     cambiar("cargando-modelo", "Preparando el modelo español…");
     var t0 = Date.now();
-    return global.Vosk.createModel(RUTA_MODELO).then(function (m) {
-      if (!m) throw new Error("El modelo de voz no cargó");
-      modelo = m;
-      estado.modeloListo = true;
-      estado.modeloMs = Date.now() - t0;
-      estado.error = "";
-      cambiar("listo", "Modelo listo en " + estado.modeloMs + " ms");
-      return m;
+    return urlDelModelo().then(function (url) {
+      return global.Vosk.createModel(url).then(function (m) {
+        liberarModelo();
+        if (!m) throw new Error("El modelo de voz no cargó");
+        modelo = m;
+        estado.modeloListo = true;
+        estado.modeloMs = Date.now() - t0;
+        estado.error = "";
+        cambiar("listo", "Modelo listo en " + estado.modeloMs + " ms");
+        return m;
+      }, function (e) {
+        liberarModelo();
+        throw e;
+      });
     });
   }
 

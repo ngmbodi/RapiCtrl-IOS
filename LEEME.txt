@@ -5,14 +5,14 @@ Esta carpeta deja la app GUARDADA DENTRO DE SAFARI. Solo hay que
 cargarla una vez desde el kit del PC. Despues abre sin red, sin
 servidor y sin PC, aunque se cierre Safari.
 
-Version: rapidctrl-ios-571cd5d28c70
+Version: rapidctrl-ios-d9c93543961d
 
 Archivos
   index.html     la app completa en un solo archivo
   sw.js          la copia que Safari guarda
   manifest.json  nombre e icono
   icono.png
-  vosk/          motor de voz dedicado (Fase 2): runtime y modelo español
+  vosk/          motor de voz dedicado: runtime y modelo español en partes
   diagnostico.html  prueba el dictado (solo con el kit encendido)
 
 Preparacion (con el PC, una sola vez)
@@ -63,12 +63,13 @@ Importante
     descarga del nucleo siguen necesitando internet; los datos del
     negocio siguen siendo offline.
   - La primera vez que dictes, la app prepara el motor de voz
-    dedicado (Fase 2) y puede tardar unos segundos. Despues queda
-    guardado en el iPhone y no necesita internet ni Siri. Si falta
-    el motor o falla, la app vuelve sola al dictado de Apple.
-  - Para comprobar el motor, abre diagnostico.html: "motor dedicado
-    (Fase 2)" debe decir "si" y la prueba debe reconocer. Si falta o
-    falla, la app sigue sola con el dictado de Apple.
+    dedicado y puede tardar unos segundos (descarga 38 MB en partes
+    de 1,5 MB). Despues queda guardado en el iPhone y no necesita
+    internet ni Siri. Si falta el motor o falla, la app vuelve sola
+    al dictado de Apple.
+  - Para comprobar el motor, abre diagnostico.html: "motor dedicado"
+    debe decir "si" y la prueba debe reconocer. Si falta o falla, la
+    app sigue sola con el dictado de Apple.
 
 Via avanzada (sin PC): copia esta carpeta al iPhone y sirvela con una
 app local en http://127.0.0.1:8080/. Solo 127.0.0.1 es contexto seguro;

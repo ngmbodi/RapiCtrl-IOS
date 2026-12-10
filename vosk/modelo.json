@@ -1,0 +1,33 @@
+{
+  "formato": "tar.gz",
+  "bytes": 39799492,
+  "parteBytes": 1572864,
+  "partes": [
+    "vosk/modelo/parte-01.bin",
+    "vosk/modelo/parte-02.bin",
+    "vosk/modelo/parte-03.bin",
+    "vosk/modelo/parte-04.bin",
+    "vosk/modelo/parte-05.bin",
+    "vosk/modelo/parte-06.bin",
+    "vosk/modelo/parte-07.bin",
+    "vosk/modelo/parte-08.bin",
+    "vosk/modelo/parte-09.bin",
+    "vosk/modelo/parte-10.bin",
+    "vosk/modelo/parte-11.bin",
+    "vosk/modelo/parte-12.bin",
+    "vosk/modelo/parte-13.bin",
+    "vosk/modelo/parte-14.bin",
+    "vosk/modelo/parte-15.bin",
+    "vosk/modelo/parte-16.bin",
+    "vosk/modelo/parte-17.bin",
+    "vosk/modelo/parte-18.bin",
+    "vosk/modelo/parte-19.bin",
+    "vosk/modelo/parte-20.bin",
+    "vosk/modelo/parte-21.bin",
+    "vosk/modelo/parte-22.bin",
+    "vosk/modelo/parte-23.bin",
+    "vosk/modelo/parte-24.bin",
+    "vosk/modelo/parte-25.bin",
+    "vosk/modelo/parte-26.bin"
+  ]
+}
