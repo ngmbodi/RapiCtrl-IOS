@@ -5,7 +5,7 @@ Esta carpeta deja la app GUARDADA DENTRO DE SAFARI. Solo hay que
 cargarla una vez desde el kit del PC. Despues abre sin red, sin
 servidor y sin PC, aunque se cierre Safari.
 
-Version: rapidctrl-ios-d9c93543961d
+Version: rapidctrl-ios-fc8809230ee7
 
 Archivos
   index.html     la app completa en un solo archivo
@@ -47,7 +47,8 @@ Importante
   - Para ver una version nueva NO borres los datos de Safari: con el
     kit encendido aparece el aviso "Version nueva lista" con el boton
     Actualizar. En Configuracion tambien esta "Aplicacion en el
-    iPhone > Buscar actualizacion".
+    iPhone > Buscar actualizacion". El modelo de voz se guarda aparte:
+    si solo cambia la app, el iPhone no vuelve a descargar 38 MB.
   - Si borras los datos de Safari, o pasas muchos dias sin abrir la
     app, iOS puede descartar la copia guardada. Se vuelve a cargar
     una vez y listo, pero los datos locales se pierden si no tienes

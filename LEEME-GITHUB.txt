@@ -54,6 +54,9 @@ Actualizar
   3. git add . && git commit -m "Actualizar RapidCtrl" && git push
   4. En el iPhone: aviso "Version nueva lista" > Actualizar.
   No borrar los datos de Safari.
+  El modelo de voz (38 MB) se guarda en una cache aparte y solo se
+  vuelve a descargar si cambia el propio motor. Una actualizacion
+  normal de la app son unos cientos de KB.
 
 Datos y privacidad
   - El sitio es publico y el HTML es descargable, como cualquier web.

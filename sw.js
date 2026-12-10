@@ -1,11 +1,13 @@
 /* ============================================================
    RapidCtrl POS - service worker de la copia iOS
    Generado por herramientas/empaque/generar-ios-pwa.js
-   Cache: rapidctrl-ios-d9c93543961d
+   Cache: rapidctrl-ios-fc8809230ee7
+   Cache del motor: rapidctrl-vosk-798f81ef
    ============================================================ */
 "use strict";
 
-const CACHE = "rapidctrl-ios-d9c93543961d";
+const CACHE = "rapidctrl-ios-fc8809230ee7";
+const CACHE_MODELO = "rapidctrl-vosk-798f81ef";
 const ARCHIVOS = ["./","./index.html","./manifest.json","./icono.png"];
 
 function guardar(cache, lista) {
@@ -31,7 +33,10 @@ self.addEventListener("activate", function (evento) {
   evento.waitUntil((async function () {
     const claves = await caches.keys();
     await Promise.all(claves.map(function (clave) {
-      return clave === CACHE ? null : caches.delete(clave);
+      /* La caché del motor se conserva entre actualizaciones de la app:
+         por eso su nombre no lleva el hash del HTML. */
+      if (clave === CACHE || clave === CACHE_MODELO) return null;
+      return caches.delete(clave);
     }));
     /* Activa y toma el control ya: nada de esperar 38 MB aquí. */
     await self.clients.claim();
@@ -84,17 +89,25 @@ self.addEventListener("fetch", function (evento) {
 
   evento.respondWith((async function () {
     const cache = await caches.open(CACHE);
-    const guardado = await cache.match(peticion, { ignoreSearch: true });
+    let guardado = await cache.match(peticion, { ignoreSearch: true });
+    /* El motor de voz vive en su propia caché, que sobrevive a las
+       actualizaciones de la app. Así un build nuevo no obliga a bajar
+       otra vez 38 MB. */
+    if (!guardado) {
+      const cacheMotor = await caches.open(CACHE_MODELO);
+      guardado = await cacheMotor.match(peticion, { ignoreSearch: true });
+    }
     if (guardado) return guardado;
     try {
       const respuesta = await fetch(peticion);
-      /* El runtime y el modelo de voz se guardan también aquí: si la
-         primera preparación no terminó, el primer dictado con red los
+      /* El runtime y el modelo de voz se guardan en su caché aparte: si
+         la primera preparación no terminó, el primer dictado con red los
          deja listos para el próximo arranque sin conexión. */
       /* También en subruta (GitHub Pages): la ruta es /repo/vosk/... */
       if (respuesta && respuesta.ok && url.pathname.indexOf("/vosk/") !== -1) {
+        const cacheMotor = await caches.open(CACHE_MODELO);
         const copia = respuesta.clone();
-        cache.put(peticion, copia).catch(function () {});
+        cacheMotor.put(peticion, copia).catch(function () {});
       }
       return respuesta;
     } catch (e) {
