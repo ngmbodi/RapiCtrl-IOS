@@ -1,12 +1,12 @@
 /* ============================================================
    RapidCtrl POS - service worker de la copia iOS
    Generado por herramientas/empaque/generar-ios-pwa.js
-   Cache: rapidctrl-ios-e83ec4e320e1
+   Cache: rapidctrl-ios-930566bbc3f7
    Cache del motor: rapidctrl-vosk-798f81ef
    ============================================================ */
 "use strict";
 
-const CACHE = "rapidctrl-ios-e83ec4e320e1";
+const CACHE = "rapidctrl-ios-930566bbc3f7";
 const CACHE_MODELO = "rapidctrl-vosk-798f81ef";
 const ARCHIVOS = ["./","./index.html","./manifest.json","./icono.png"];
 
@@ -40,10 +40,13 @@ self.addEventListener("install", function (evento) {
 
 self.addEventListener("activate", function (evento) {
   evento.waitUntil((async function () {
-    const cache = await caches.open(CACHE);
-    const tieneApp = !!(await cache.match("./index.html")) ||
-                     !!(await cache.match("./"));
     const claves = await caches.keys();
+    let tieneApp = false;
+    if (claves.indexOf(CACHE) !== -1) {
+      const cache = await caches.open(CACHE);
+      tieneApp = !!(await cache.match("./index.html")) ||
+                 !!(await cache.match("./"));
+    }
     await Promise.all(claves.map(function (clave) {
       /* La caché del motor se conserva entre actualizaciones de la app:
          por eso su nombre no lleva el hash del HTML. */
