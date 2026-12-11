@@ -1,21 +1,26 @@
 /* ============================================================
    RapidCtrl POS - service worker de la copia iOS
    Generado por herramientas/empaque/generar-ios-pwa.js
-   Cache: rapidctrl-ios-62fd573e474a
+   Cache: rapidctrl-ios-e83ec4e320e1
    Cache del motor: rapidctrl-vosk-798f81ef
    ============================================================ */
 "use strict";
 
-const CACHE = "rapidctrl-ios-62fd573e474a";
+const CACHE = "rapidctrl-ios-e83ec4e320e1";
 const CACHE_MODELO = "rapidctrl-vosk-798f81ef";
 const ARCHIVOS = ["./","./index.html","./manifest.json","./icono.png"];
 
-function guardar(cache, lista) {
-  return Promise.all(lista.map(function (url) {
+async function guardar(cache, lista) {
+  let appGuardada = false;
+  await Promise.all(lista.map(async function (url) {
     /* Si algún archivo no está (por ejemplo el icono), no rompe la
        instalación: lo importante es index.html. */
-    return cache.add(new Request(url, { cache: "reload" })).catch(function () {});
+    try {
+      await cache.add(new Request(url, { cache: "reload" }));
+      if (url === "./index.html" || url === "./") appGuardada = true;
+    } catch (e) {}
   }));
+  return appGuardada;
 }
 
 self.addEventListener("install", function (evento) {
@@ -24,18 +29,28 @@ self.addEventListener("install", function (evento) {
     /* Solo la app (unos cientos de KB): queda disponible sin red aunque
        el modelo de voz (38 MB) no se haya copiado todavía. El modelo lo
        guarda la propia app en segundo plano o el fetch de más abajo. */
-    await guardar(cache, ARCHIVOS);
+    const appGuardada = await guardar(cache, ARCHIVOS);
+    /* Nunca se activa una copia sin index.html: si la descarga falló (red
+       cortada, cuota llena, servidor a medias) la instalación se rechaza y
+       Safari sigue con la copia anterior, que sí abre sin red. */
+    if (!appGuardada) throw new Error("No se pudo guardar index.html");
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener("activate", function (evento) {
   evento.waitUntil((async function () {
+    const cache = await caches.open(CACHE);
+    const tieneApp = !!(await cache.match("./index.html")) ||
+                     !!(await cache.match("./"));
     const claves = await caches.keys();
     await Promise.all(claves.map(function (clave) {
       /* La caché del motor se conserva entre actualizaciones de la app:
          por eso su nombre no lleva el hash del HTML. */
       if (clave === CACHE || clave === CACHE_MODELO) return null;
+      /* Tampoco se borra nada si esta copia no tiene la app: mejor dos
+         cachés viejas que quedarse sin ninguna. */
+      if (!tieneApp) return null;
       return caches.delete(clave);
     }));
     /* Activa y toma el control ya: nada de esperar 38 MB aquí. */

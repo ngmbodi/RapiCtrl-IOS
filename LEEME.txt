@@ -5,7 +5,7 @@ Esta carpeta deja la app GUARDADA DENTRO DE SAFARI. Solo hay que
 cargarla una vez desde el kit del PC. Despues abre sin red, sin
 servidor y sin PC, aunque se cierre Safari.
 
-Version: rapidctrl-ios-62fd573e474a
+Version: rapidctrl-ios-e83ec4e320e1
 
 Archivos
   index.html     la app completa en un solo archivo
